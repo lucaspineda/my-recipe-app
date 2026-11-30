@@ -4,21 +4,58 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { useUserAuth } from '../../hooks/userAuth';
-import { billingErrorMessage, postBilling } from '../../lib/billingApi';
-import { Plan, User } from '../../types';
+import { PIX_SUPPORT_WHATSAPP, billingErrorMessage, postBilling } from '../../lib/billingApi';
+import { BillingInterval, Plan, User } from '../../types';
 import { trackEvent } from '../../lib/analytics';
+import { formatBRL } from '../../lib/offer';
+import { BTN_PRIMARY, CARD, TEXT_LINK } from '../Card/offerStyles';
+import { useCardFormEvents } from './cardFormEvents';
 import { Loader2, Lock } from 'lucide-react';
+
+export const CARD_ELEMENT_OPTIONS = {
+  style: {
+    base: {
+      fontSize: '16px',
+      color: '#1f2937',
+      '::placeholder': { color: '#9ca3af' },
+    },
+    invalid: { color: '#ef4444' },
+  },
+  hidePostalCode: true,
+};
+
+// Checkout takes cards only; Pix goes through the support WhatsApp for now.
+export function PixContactLine() {
+  return (
+    <div className="mt-6 pt-6 border-t border-gray-100 text-center">
+      <p className="text-sm text-gray-500">
+        Prefere pagar com PIX?{' '}
+        <a
+          href={`${PIX_SUPPORT_WHATSAPP}?text=Ol%C3%A1%2C%20gostaria%20de%20pagar%20com%20PIX`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`inline-flex min-h-[44px] items-center ${TEXT_LINK}`}
+        >
+          Entre em contato com nosso suporte
+        </a>
+      </p>
+    </div>
+  );
+}
 
 interface CheckoutFormProps {
   plan: Plan;
   user: User;
+  interval?: BillingInterval;
+  openedAt: number;
 }
 
-export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
+export default function CheckoutForm({ plan, user, interval = 'month', openedAt }: CheckoutFormProps) {
   const stripe = useStripe();
   const elements = useElements();
   const router = useRouter();
   const { getUser } = useUserAuth();
+  const cardEvents = useCardFormEvents(openedAt, { planId: plan.id, interval });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +66,7 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
 
   const fail = (message: string, event: string, metadata: Record<string, unknown> = {}) => {
     setError(message);
-    trackEvent(event, { planId: plan.id, ...metadata });
+    trackEvent(event, { planId: plan.id, interval, ...metadata });
     setLoading(false);
   };
 
@@ -45,7 +82,7 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
     setError(null);
 
     try {
-      trackEvent('checkout_started', { planId: plan.id, planName: plan.name });
+      trackEvent('checkout_started', { planId: plan.id, planName: plan.name, interval });
 
       // Step 1: SetupIntent for the user's Stripe customer
       const { clientSecret, customerId } = await postBilling<{ clientSecret: string; customerId: string }>('setup-intent');
@@ -70,6 +107,7 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
         customerId,
         paymentMethodId: setupIntent.payment_method,
         planId: plan.id,
+        interval,
       });
 
       // Step 4 (only if the bank asks for 3-D Secure): confirm with the bank, then let the server check it.
@@ -97,12 +135,13 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
       trackEvent('checkout_completed', {
         planId: plan.id,
         planName: plan.name,
+        interval,
         subscriptionId: result.subscriptionId,
       });
 
       // The server already saved the new plan; reload it before showing the thank-you page.
       await getUser();
-      router.push('/plans/thank-you');
+      router.push(`/plans/thank-you?kind=${interval === 'year' ? 'premium_annual' : 'premium'}`);
     } catch (err: any) {
       console.error('Checkout error:', err);
       const status = err?.response?.status ?? null;
@@ -120,7 +159,7 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-lg p-6 md:p-8">
+    <div className={`${CARD} p-6 md:p-8`}>
       <h2 className="text-lg font-semibold text-gray-900 mb-6">Dados do pagamento</h2>
 
       <form onSubmit={handleSubmit}>
@@ -128,19 +167,7 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
         <div className="mb-6">
           <label className="block text-sm font-medium text-gray-700 mb-2">Cartão de crédito</label>
           <div className="border border-gray-300 rounded-lg p-4 focus-within:border-secondary focus-within:ring-1 focus-within:ring-secondary transition-colors">
-            <CardElement
-              options={{
-                style: {
-                  base: {
-                    fontSize: '16px',
-                    color: '#1f2937',
-                    '::placeholder': { color: '#9ca3af' },
-                  },
-                  invalid: { color: '#ef4444' },
-                },
-                hidePostalCode: true,
-              }}
-            />
+            <CardElement options={CARD_ELEMENT_OPTIONS} {...cardEvents} />
           </div>
         </div>
 
@@ -155,15 +182,17 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
         <button
           type="submit"
           disabled={!stripe || loading}
-          className="w-full bg-secondary text-white font-semibold py-3.5 px-6 rounded-xl hover:bg-secondary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+          className={BTN_PRIMARY}
         >
           {loading ? (
             <>
               <Loader2 className="w-5 h-5 animate-spin" />
               Processando...
             </>
+          ) : interval === 'year' && plan.annualCost ? (
+            `Assinar por ${formatBRL(plan.annualCost)}/ano`
           ) : (
-            `Assinar por R$${plan.cost.toFixed(2).replace('.', ',')}/mês`
+            `Assinar por ${formatBRL(plan.cost)}/mês`
           )}
         </button>
 
@@ -174,20 +203,7 @@ export default function CheckoutForm({ plan, user }: CheckoutFormProps) {
         </div>
       </form>
 
-      {/* PIX option */}
-      <div className="mt-6 pt-6 border-t border-gray-100 text-center">
-        <p className="text-sm text-gray-500">
-          Prefere pagar com PIX?{' '}
-          <a
-            href="https://wa.me/5511976783992?text=Ol%C3%A1%2C%20gostaria%20de%20pagar%20com%20PIX"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-secondary font-semibold hover:underline"
-          >
-            Entre em contato com nosso suporte
-          </a>
-        </p>
-      </div>
+      <PixContactLine />
     </div>
   );
 }

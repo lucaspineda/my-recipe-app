@@ -1,48 +1,67 @@
 'use client';
-import React, { useEffect, useState } from 'react';
-import PlansCard from '../components/Card/PlansCard';
-import { collection, getDocs, Timestamp } from 'firebase/firestore';
-import { db, useUserAuth } from '../hooks/userAuth';
-import { Plan } from '../types';
+import React, { useEffect, useRef, useState } from 'react';
+import { Timestamp } from 'firebase/firestore';
+import OfferCards, { IntervalSwitch, OfferOption } from '../components/Card/PlansCard';
+import { OfferFaq, OfferTrust } from '../components/Card/OfferDetails';
+import { CARD, WRAP } from '../components/Card/offerStyles';
+import { BillingInterval } from '../types';
+import { useUserAuth } from '../hooks/userAuth';
 import { useUserStore } from '../store/user';
 import Modal from '../components/Modal/Modal';
 import Button from '../components/Button/Button';
 import { formatDate } from '../utils/date';
 import { trackEvent, trackPageVisit } from '../lib/analytics';
 import { billingErrorMessage, postBilling } from '../lib/billingApi';
+import { Catalog, OFFER_COPY, PACK_PLAN_ID, PREMIUM_PLAN_ID, loadCatalog } from '../lib/offer';
+
+const OPTION_PLAN: Record<OfferOption, number> = {
+  free: 1,
+  premium_monthly: PREMIUM_PLAN_ID,
+  premium_annual: PREMIUM_PLAN_ID,
+  pack10: PACK_PLAN_ID,
+};
 
 export default function Plans() {
-  const [plans, setPlans] = useState<Plan[]>([]);
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [interval, setBillingInterval] = useState<BillingInterval>('month');
   const { user } = useUserStore();
   const [modalOpen, setModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const { getUser } = useUserAuth();
+  const viewTracked = useRef(false);
 
   useEffect(() => {
     trackPageVisit('plans-private');
   }, []);
 
-  const getPlans = async () => {
-    try {
-      const querySnapshot = await getDocs(collection(db, 'plans'));
-      const localPlans: Plan[] = [];
-      querySnapshot.forEach((doc) => {
-        localPlans.push(doc.data() as Plan);
+  useEffect(() => {
+    if (!user) return;
+    loadCatalog()
+      .then(setCatalog)
+      .catch((e) => {
+        console.log('Error getting plans:', e);
+        setCatalogFailed(true);
       });
-      localPlans.sort((a, b) => (a.id > b.id ? 1 : b.id > a.id ? -1 : 0));
-      checkUsersActivePlan(localPlans);
-      setPlans(localPlans);
-    } catch (e) {
-      console.log('Error getting plans:', e);
-    }
-  };
+  }, [user]);
 
-  const checkUsersActivePlan = (localPlans: Plan[]) => {
-    localPlans.forEach((plan) => {
-      if (plan.id === user.plan.planId) {
-        plan.active = true;
-      }
+  useEffect(() => {
+    if (!catalog || !user || viewTracked.current) return;
+    viewTracked.current = true;
+    trackEvent('paywall_viewed', { source: 'plans', planId: Number(user.plan?.planId) || 1 });
+  }, [catalog, user]);
+
+  const handleChoose = (option: OfferOption) => {
+    const planId = OPTION_PLAN[option];
+    const plan = catalog?.all.find((p) => p.id === planId);
+    trackEvent('paywall_option_selected', { source: 'plans', option, method: 'card' });
+    // Kept so the series goes on from before the new offer.
+    trackEvent('select_plan_btn_clicked', {
+      planId,
+      planName: plan?.name,
+      planCost: option === 'premium_annual' ? plan?.annualCost : plan?.cost,
+      interval: option === 'premium_annual' ? 'year' : option === 'pack10' ? 'once' : 'month',
     });
   };
 
@@ -68,61 +87,69 @@ export default function Plans() {
   const formattedDate = formatDate(user?.plan.expiresAt as Timestamp);
   const premiumEndsOn = formatDate((user?.billing?.cancelAt ?? user?.plan.expiresAt) as Timestamp);
 
-  useEffect(() => {
-    if (user) {
-      getPlans();
-    }
-  }, [user]);
-
   if (!user) return null;
 
+  const showSwitch = Boolean(catalog?.premium && Number(user.plan?.planId) !== PREMIUM_PLAN_ID);
+
   return (
-    <div className="flex justify-center min-h-screen">
-      <main className="container flex flex-col px-4 py-8 max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="flex flex-col items-center text-center mb-12">
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">Planos</h1>
-          <p className="text-lg text-gray-600 max-w-xl">Crie receitas com o plano certo para você</p>
-          <p className="text-sm text-gray-400 mt-2">Cancele quando quiser • Sem taxas ocultas</p>
-        </div>
+    <div className="min-h-screen">
+      <main className={`${WRAP} flex flex-col gap-10 py-10 md:gap-12 md:py-14`}>
+        <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between md:gap-8">
+          <div className="max-w-2xl">
+            <h1 className="text-3xl font-bold leading-tight tracking-tight text-gray-900 md:text-[2.75rem]">{OFFER_COPY.title}</h1>
+            <p className="mt-3 text-lg text-gray-600">{OFFER_COPY.subtitle}</p>
+          </div>
+          {showSwitch && catalog?.premium && (
+            <IntervalSwitch premium={catalog.premium} value={interval} onChange={setBillingInterval} />
+          )}
+        </header>
 
-        {/* Plans Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 items-start mb-12">
-          {plans.map((plan) => (
-            <PlansCard key={plan.id} plan={plan} />
-          ))}
-        </section>
+        {catalog ? (
+          <OfferCards catalog={catalog} interval={interval} user={user} onChoose={handleChoose} />
+        ) : catalogFailed ? (
+          <p className="text-gray-600">Não conseguimos carregar os planos. Atualize a página.</p>
+        ) : (
+          <div className="flex justify-center py-16" aria-label="Carregando planos">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary" />
+          </div>
+        )}
 
-        {/* Cancel Plan Section */}
+        <OfferTrust />
+
+        {/* Cancel: right under the plans, where the FAQ sends people */}
         {user.plan.planId !== 1 && !user.plan.toBeCanceled && (
-          <div className="max-w-lg mx-auto w-full">
-            <div className="bg-white rounded-2xl border border-red-100 p-6 text-center">
-              <p className="font-medium text-gray-900 mb-2">Cancelar plano</p>
-              <p className="text-sm text-gray-500 mb-4">
+          <section aria-labelledby="cancel-title" className={`${CARD} flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between`}>
+            <div>
+              <h2 id="cancel-title" className="font-semibold text-gray-900">
+                Cancelar plano
+              </h2>
+              <p className="mt-1 text-sm text-gray-600">
                 Seu plano continua até o fim do período já pago. Depois disso, você volta para o plano Básico.
               </p>
-              <button
-                onClick={() => setModalOpen(true)}
-                className="text-sm text-red-500 font-medium hover:text-red-600 transition-colors underline underline-offset-2"
-              >
-                Cancelar meu plano
-              </button>
             </div>
-          </div>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="inline-flex min-h-[44px] items-center self-start rounded-lg px-1 text-sm font-semibold text-red-600 underline decoration-red-200 underline-offset-4 transition-colors hover:decoration-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 md:self-auto"
+            >
+              Cancelar meu plano
+            </button>
+          </section>
         )}
 
         {user.plan.planId !== 1 && user.plan.toBeCanceled && (
-          <div className="max-w-lg mx-auto w-full">
-            <div className="bg-white rounded-2xl border border-gray-100 p-6 text-center">
-              <p className="font-medium text-gray-900 mb-1">Assinatura cancelada</p>
-              <p className="text-sm text-gray-500">
-                {premiumEndsOn
-                  ? `Seu ${user.plan.name} continua até ${premiumEndsOn}. Depois disso, você volta para o plano Básico.`
-                  : 'Você volta para o plano Básico no fim do período já pago.'}
-              </p>
-            </div>
-          </div>
+          <section aria-labelledby="canceled-title" className={`${CARD} p-6`}>
+            <h2 id="canceled-title" className="font-semibold text-gray-900">
+              Assinatura cancelada
+            </h2>
+            <p className="mt-1 text-sm text-gray-600">
+              {premiumEndsOn
+                ? `Seu ${user.plan.name} continua até ${premiumEndsOn}. Depois disso, você volta para o plano Básico.`
+                : 'Você volta para o plano Básico no fim do período já pago.'}
+            </p>
+          </section>
         )}
+
+        <OfferFaq />
 
         {/* Cancel Modal */}
         <Modal isOpen={modalOpen} onClose={() => setModalOpen(false)}>

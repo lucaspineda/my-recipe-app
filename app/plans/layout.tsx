@@ -1,6 +1,7 @@
 export const metadata = {
   title: 'Planos e Preços | Chefinho IA',
-  description: 'Conheça os planos do Chefinho IA e desbloqueie receitas ilimitadas criadas com inteligência artificial.',
+  description:
+    'Premium com 40 receitas por mês e foto de cada receita, ou um pacote de 10 receitas pago uma vez. Comece grátis com 3 receitas por mês.',
   alternates: { canonical: '/plans' },
 };
 

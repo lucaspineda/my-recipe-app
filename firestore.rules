@@ -68,17 +68,26 @@ service cloud.firestore {
             || (!(before is number) && !(after > 0)));
       }
 
+      // Recipes left from a bought pack: the backend adds them after the payment; the browser can only
+      // lower them as they are used (spendRecipeCredit in app/lib/offer.ts).
+      function isAllowedPackDecrement(before, after) {
+        return after is int && after >= 0 && before is int && after <= before;
+      }
+
       // What the browser may change inside `plan`:
       // - recipeCount: decrement after a recipe (MealForm, recipe page), survey bonus
+      // - packRecipes: decrement after a recipe paid with a pack credit
       // - toBeCanceled: set to true by the plans page
       // - startedAt/updatedAt: only when the whole plan is rewritten as a fresh free plan,
       //   which happens when signup and ProtectedRoute's getUser() both create the user doc
       function isAllowedPlanChange(before, after) {
         let changed = after.diff(before).affectedKeys();
-        return changed.hasOnly(['recipeCount', 'toBeCanceled', 'startedAt', 'updatedAt'])
+        return changed.hasOnly(['recipeCount', 'packRecipes', 'toBeCanceled', 'startedAt', 'updatedAt'])
           && (!('recipeCount' in changed)
             || isAllowedRecipeCount(before.get('recipeCount', null), after.get('recipeCount', null),
                 completesSurveyNow() ? 5 : 0))
+          && (!('packRecipes' in changed)
+            || isAllowedPackDecrement(before.get('packRecipes', null), after.get('packRecipes', null)))
           && (!('toBeCanceled' in changed) || after.get('toBeCanceled', null) == true)
           && (!changed.hasAny(['startedAt', 'updatedAt']) || isNewFreePlan(after));
       }

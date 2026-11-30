@@ -22,6 +22,7 @@ import Modal from '../Modal/Modal';
 import { Slider } from '../../ui/slider';
 import { generateRecipeImage } from '../../lib/utils';
 import { trackEvent } from '../../lib/analytics';
+import { creditUpdate, spendRecipeCredit } from '../../lib/offer';
 import RecipeLimitModal, { RecipeLimitEntry } from '../SurveyReward/RecipeLimitModal';
 
 const schema = z.object({
@@ -48,7 +49,7 @@ export const MealForm = forwardRef<HTMLFormElement>(({}, ref) => {
   const ingredientsInputRef = React.useRef<HTMLInputElement>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const { user, updateRecipesCount } = useUserStore();
+  const { user, updateCredits } = useUserStore();
 
   const notify = () => toast.error('Ocorreu um erro ao gerar a receita');
 
@@ -117,7 +118,8 @@ export const MealForm = forwardRef<HTMLFormElement>(({}, ref) => {
     }
   };
 
-  const saveRecipe = async (recipe: any, imageUrl?: string) => {
+  // photoIncluded marks a recipe paid with a pack credit: it gets a photo like a Premium one.
+  const saveRecipe = async (recipe: any, photoIncluded = false) => {
     console.log('Saving recipe:', recipe);
     try {
       const savedRecipe = await addDoc(collection(db, 'recipes'), {
@@ -127,7 +129,8 @@ export const MealForm = forwardRef<HTMLFormElement>(({}, ref) => {
         preparationMethod: recipe.modoDePreparo,
         observations: recipe.observacoes,
         nutritionalInfo: recipe.informacoesNutricionais || null,
-        imageUrl: imageUrl || null,
+        imageUrl: null,
+        ...(photoIncluded ? { photoIncluded: true } : {}),
         userId: auth.currentUser.uid,
         createdAt: serverTimestamp(),
       });
@@ -202,22 +205,20 @@ export const MealForm = forwardRef<HTMLFormElement>(({}, ref) => {
         throw new Error('No recipe returned from single recipe endpoint');
       }
 
-      const savedRecipe = await saveRecipe(selectedRecipe);
+      // A free account with pack recipes spends one of them, and that recipe gets its photo.
+      const spent = spendRecipeCredit(user.plan);
+      const savedRecipe = await saveRecipe(selectedRecipe, spent.fromPack);
       if (!savedRecipe) {
         throw new Error('Failed to save generated recipe');
       }
 
-      const newRecipeCount = user.plan.recipeCount - 1;
-
-      await updateDoc(doc(db, 'users', auth.currentUser.uid), {
-        'plan.recipeCount': newRecipeCount,
-      });
-      updateRecipesCount(newRecipeCount);
+      await updateDoc(doc(db, 'users', auth.currentUser.uid), creditUpdate(spent));
+      updateCredits(spent);
 
       router.push(`/recipe/${savedRecipe.id}`);
 
       const isPro = user?.plan?.planId >= 2;
-      if (isPro) {
+      if (isPro || spent.fromPack) {
         generateRecipeImage(savedRecipe.id, selectedRecipe);
       }
     } catch (error) {
