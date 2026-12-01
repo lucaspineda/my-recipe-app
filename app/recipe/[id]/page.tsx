@@ -22,6 +22,7 @@ import { FeedbackSection, FeedbackType, useFeedback } from '../../components/Fee
 import { FeedbackModal } from '../../components/FeedbackSection/FeedbackModal';
 import { generateRecipeImage } from '../../lib/utils';
 import { trackPageVisit, trackEvent } from '../../lib/analytics';
+import { creditUpdate, spendRecipeCredit } from '../../lib/offer';
 import { AppInstallGuideModal, AppInstallNudgeModal, useAppInstallPrompt } from '../../components/Pwa/AppInstallPrompt';
 import RecipeOptionsModal from '../../components/RecipeOptions/RecipeOptionsModal';
 import RecipeRefiningLoader from '../../components/RecipeOptions/RecipeRefiningLoader';
@@ -212,9 +213,13 @@ const RecipePage = () => {
   
   // Check if user is on Pro plan (planId 2 or 3)
   const isPro = user?.plan?.planId >= 2;
-  
+
   // Check if this is the current user's own recipe
   const isOwnRecipe = user?.uid && recipes?.userId === user.uid;
+  // A recipe paid with a pack credit comes with its photo, like a Premium one (refine stays Premium-only).
+  const hasPhotoAccess = isPro || (Boolean(isOwnRecipe) && recipes?.photoIncluded === true);
+  // Whether the credit spent on the current "mais opções" came from a pack, so the chosen one gets a photo.
+  const optionsFromPack = useRef(false);
   const canManageRecipe = Boolean(user && isOwnRecipe);
   const shoppingListFlow = useRecipeShoppingListFlow({
     recipeId: params.id as string,
@@ -260,7 +265,7 @@ const RecipePage = () => {
       .join(', ');
   };
 
-  const saveRecipeOption = async (recipeOption: RecipeOption, imageUrl?: string) => {
+  const saveRecipeOption = async (recipeOption: RecipeOption, photoIncluded = false) => {
     return addDoc(collection(db, 'recipes'), {
       title: recipeOption.titulo,
       introduction: recipeOption.introducao,
@@ -268,7 +273,8 @@ const RecipePage = () => {
       preparationMethod: recipeOption.modoDePreparo,
       observations: recipeOption.observacoes,
       nutritionalInfo: recipeOption.informacoesNutricionais || null,
-      imageUrl: imageUrl || null,
+      imageUrl: null,
+      ...(photoIncluded ? { photoIncluded: true } : {}),
       userId: auth.currentUser?.uid,
       createdAt: serverTimestamp(),
     });
@@ -285,13 +291,15 @@ const RecipePage = () => {
     try {
       setSavingRecipeOption(true);
 
-      const savedRecipe = await saveRecipeOption(recipeOption);
+      const fromPack = optionsFromPack.current;
+      const savedRecipe = await saveRecipeOption(recipeOption, fromPack);
+      optionsFromPack.current = false;
 
       setShowRecipeOptionsModal(false);
       setRecipeOptions([]);
       router.push(`/recipe/${savedRecipe.id}`);
 
-      if (isPro) {
+      if (isPro || fromPack) {
         generateRecipeImage(savedRecipe.id, recipeOption);
       }
     } catch (selectionError) {
@@ -372,11 +380,11 @@ const RecipePage = () => {
       setRecipeOptions(nextRecipeOptions);
 
       if (typeof remainingRecipes === 'number') {
-        const newRecipeCount = Math.max(remainingRecipes - 1, 0);
-        await updateDoc(doc(db, 'users', auth.currentUser.uid), {
-          'plan.recipeCount': newRecipeCount,
-        });
-        useUserStore.getState().updateRecipesCount(newRecipeCount);
+        const spent = spendRecipeCredit(user.plan);
+        const credits = { ...spent, recipeCount: Math.max(spent.recipeCount, 0) };
+        optionsFromPack.current = spent.fromPack;
+        await updateDoc(doc(db, 'users', auth.currentUser.uid), creditUpdate(credits));
+        useUserStore.getState().updateCredits(credits);
       }
 
       trackEvent('generate_more_recipe_options', { recipeId: params.id, hasRefinement: Boolean(refinementInstruction?.trim()) });
@@ -402,13 +410,13 @@ const RecipePage = () => {
     const generateImageForExistingRecipe = async () => {
       // Only trigger if:
       // - Recipe exists and has no image
-      // - User is Pro
+      // - User is Pro, or the recipe was paid with a pack credit
       // - It's their own recipe
       // - We haven't already triggered generation
       if (
         recipes &&
         !recipes.imageUrl &&
-        isPro &&
+        hasPhotoAccess &&
         isOwnRecipe &&
         !imageGenerationTriggered.current &&
         !loading
@@ -422,14 +430,14 @@ const RecipePage = () => {
           setImageLoading(false);
         }
         // If imageUrl is returned, the Firestore listener will update the UI
-      } else if (recipes && !recipes.imageUrl && !isPro) {
-        // Not a Pro user, don't show loading spinner
+      } else if (recipes && !recipes.imageUrl && !hasPhotoAccess) {
+        // No photo for this recipe, don't show loading spinner
         setImageLoading(false);
       }
     };
 
     generateImageForExistingRecipe();
-  }, [recipes, isPro, isOwnRecipe, loading, params.id]);
+  }, [recipes, hasPhotoAccess, isOwnRecipe, loading, params.id]);
 
   const handleShare = async (platform: string) => {
     try {
@@ -619,7 +627,7 @@ const RecipePage = () => {
                   className="object-cover"
                   priority
                 />
-              ) : isOwnRecipe && !isPro ? (
+              ) : isOwnRecipe && !hasPhotoAccess ? (
                 // Locked state for free users viewing their own recipe without image
                 <div className="absolute inset-0">
                   {/* Background image with blur */}
@@ -659,7 +667,7 @@ const RecipePage = () => {
                     </div>
                   </div>
                 </div>
-              ) : isOwnRecipe && isPro && imageLoading ? (
+              ) : isOwnRecipe && hasPhotoAccess && imageLoading ? (
                 // Loading state for Pro users waiting for image generation
                 <div className="absolute inset-0 bg-gray-100 flex items-center justify-center">
                   <div className="text-center">

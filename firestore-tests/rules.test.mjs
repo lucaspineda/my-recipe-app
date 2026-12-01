@@ -331,6 +331,34 @@ describe('users: plan and recipe credits', () => {
     await seedUser('alice', { plan: seededPaidPlan() });
     await allowed(updateDoc(doc(alice, 'users', 'alice'), { 'plan.toBeCanceled': true }));
   });
+
+  test('a recipe paid with a pack credit lowers recipeCount and packRecipes together (spendRecipeCredit)', async () => {
+    await seedUser('alice', { plan: { ...seededFreePlan(12), packRecipes: 10 } });
+    await allowed(updateDoc(doc(alice, 'users', 'alice'), { 'plan.recipeCount': 11, 'plan.packRecipes': 9 }));
+    await allowed(updateDoc(doc(alice, 'users', 'alice'), { 'plan.recipeCount': 10, 'plan.packRecipes': 8 }));
+    // A paid plan that dips into its pack only lowers it.
+    await seedUser('alice', { plan: { ...seededPaidPlan({ recipeCount: 5 }), packRecipes: 5 } });
+    await allowed(updateDoc(doc(alice, 'users', 'alice'), { 'plan.recipeCount': 4, 'plan.packRecipes': 4 }));
+  });
+});
+
+describe('users: pack recipes can only go down', () => {
+  test('no adding, faking or removing pack recipes from the browser', async () => {
+    await seedUser('bob', { plan: { ...seededFreePlan(3), packRecipes: 2 } });
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': 3 }));
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': -1 }));
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': 1.5 }));
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': 'muitas' }));
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': deleteField() }));
+    // Buying a pack is the backend's job: the count can't go up with it.
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.recipeCount': 13, 'plan.packRecipes': 2 }));
+  });
+
+  test('an account without a pack cannot give itself one', async () => {
+    await seedUser('bob', { plan: seededFreePlan(3) });
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': 10 }));
+    await denied(updateDoc(doc(bob, 'users', 'bob'), { 'plan.packRecipes': 0 }));
+  });
 });
 
 describe('users: attacks', () => {

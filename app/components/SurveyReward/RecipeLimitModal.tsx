@@ -2,44 +2,31 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, Sparkles, X } from 'lucide-react';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../../hooks/userAuth';
+import { Check, Package, Sparkles, X } from 'lucide-react';
 import { useUserStore } from '../../store/user';
 import { trackEvent } from '../../lib/analytics';
+import { PACK_PLAN_ID, PREMIUM_PLAN_ID, formatBRL as formatPrice, loadCatalog } from '../../lib/offer';
 import { Plan } from '../../types';
 
-const PREMIUM_PLAN_ID = 2;
 // paywall_* events name the paywall in `source`; this one is the recipe-limit screen.
 const PAYWALL_SOURCE = 'limit';
 
 // Where the screen was opened from. recipe_limit_modal_opened uses the same names.
 export type RecipeLimitEntry = 'meal_form' | 'meal_form_banner' | 'generate_options';
 
-type PaywallOption = 'premium' | 'plans';
+type PaywallOption = 'premium' | 'pack10' | 'plans';
 type DismissMethod = 'agora_nao' | 'close_button' | 'backdrop';
 
-// The price comes from the `plans` catalog, like /plans and /checkout read it, so this screen
-// always shows what checkout charges. One request per page load.
-let premiumPlanRequest: Promise<Plan | null> | null = null;
-
-function loadPremiumPlan(): Promise<Plan | null> {
-  if (!premiumPlanRequest) {
-    premiumPlanRequest = getDocs(collection(db, 'plans'))
-      .then((snapshot) => {
-        const plan = snapshot.docs.map((d) => d.data() as Plan).find((p) => Number(p.id) === PREMIUM_PLAN_ID);
-        return plan ?? null;
-      })
-      .catch((error) => {
-        console.error('Error loading the Premium plan:', error);
-        premiumPlanRequest = null; // try again the next time the screen opens
-        return null;
-      });
-  }
-  return premiumPlanRequest;
+// Prices come from the `plans` catalog, like /plans and /checkout read it, so this screen always
+// shows what checkout charges. One request per page load.
+function loadOffer(): Promise<{ premium: Plan | null; pack: Plan | null } | null> {
+  return loadCatalog()
+    .then(({ premium, pack }) => ({ premium, pack }))
+    .catch((error) => {
+      console.error('Error loading the plans:', error);
+      return null; // loadCatalog tries again the next time the screen opens
+    });
 }
-
-const formatPrice = (cost: number) => `R$${Number(cost).toFixed(2).replace('.', ',')}`;
 
 interface RecipeLimitModalProps {
   isOpen: boolean;
@@ -50,6 +37,7 @@ interface RecipeLimitModalProps {
 const RecipeLimitModal = ({ isOpen, entry, onClose }: RecipeLimitModalProps) => {
   const { user } = useUserStore();
   const [premiumPlan, setPremiumPlan] = useState<Plan | null>(null);
+  const [packPlan, setPackPlan] = useState<Plan | null>(null);
   const [planStatus, setPlanStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const viewTracked = useRef(false);
 
@@ -61,10 +49,11 @@ const RecipeLimitModal = ({ isOpen, entry, onClose }: RecipeLimitModalProps) => 
   useEffect(() => {
     if (!isOpen && !outOfRecipes) return;
     let active = true;
-    loadPremiumPlan().then((plan) => {
+    loadOffer().then((offer) => {
       if (!active) return;
-      setPremiumPlan(plan);
-      setPlanStatus(plan ? 'ready' : 'failed');
+      setPremiumPlan(offer?.premium ?? null);
+      setPackPlan(offer?.pack ?? null);
+      setPlanStatus(offer?.premium ? 'ready' : 'failed');
     });
     return () => {
       active = false;
@@ -171,6 +160,27 @@ const RecipeLimitModal = ({ isOpen, entry, onClose }: RecipeLimitModalProps) => 
                 Assinar Premium
               </Link>
               <p className="text-xs text-center text-[#5C5C5C] mt-2">Cancele quando quiser</p>
+            </div>
+          )}
+
+          {/* Second option: the pack, paid once. Also the only way for a Premium account to get more this month. */}
+          {packPlan && (
+            <div className={`rounded-xl border border-gray-200 p-4 ${isPremium ? '' : 'mt-3'}`}>
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <span className="flex items-center gap-1.5 text-base font-bold text-[#2B2B2B]">
+                  <Package className="w-4 h-4 text-[#5C5C5C]" />
+                  {packPlan.name}
+                </span>
+                <span className="text-lg font-extrabold text-[#2B2B2B] whitespace-nowrap">{formatPrice(packPlan.cost)}</span>
+              </div>
+              <p className="text-sm text-[#5C5C5C] mb-3">Paga uma vez, sem assinatura. Cada receita vem com foto.</p>
+              <Link
+                href={`/checkout/${PACK_PLAN_ID}`}
+                onClick={() => selectOption('pack10')}
+                className="w-full py-2.5 rounded-xl font-semibold text-sm text-center text-[#2B2B2B] no-underline bg-gray-100 hover:bg-gray-200 transition-colors flex items-center justify-center"
+              >
+                Comprar pacote
+              </Link>
             </div>
           )}
         </div>

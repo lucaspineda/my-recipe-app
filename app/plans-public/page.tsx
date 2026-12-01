@@ -1,92 +1,62 @@
 'use client';
-import React, { useEffect, useState } from 'react';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../hooks/userAuth';
-import { Plan } from '../types';
-import { useRouter } from 'next/navigation';
-import PlanCard from '../components/PlanCard/PlanCard';
-import { trackPageVisit } from '../lib/analytics';
+import React, { useEffect, useRef, useState } from 'react';
+import OfferCards, { IntervalSwitch, OfferOption } from '../components/Card/PlansCard';
+import { OfferFaq, OfferTrust } from '../components/Card/OfferDetails';
+import { WRAP } from '../components/Card/offerStyles';
+import { trackEvent, trackPageVisit } from '../lib/analytics';
+import { Catalog, OFFER_COPY, loadCatalog } from '../lib/offer';
+import { BillingInterval } from '../types';
 
+// The plans for visitors who aren't signed in (linked from signup). Every button leads to signup.
 export default function PublicPlans() {
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
+  const [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [interval, setBillingInterval] = useState<BillingInterval>('month');
+  const viewTracked = useRef(false);
 
   useEffect(() => {
     trackPageVisit('plans-public');
-  }, []);
-
-  const getPlans = async () => {
-    try {
-      const querySnapshot = await getDocs(collection(db, 'plans'));
-      const localPlans: Plan[] = [];
-      querySnapshot.forEach((doc) => {
-        localPlans.push(doc.data() as Plan);
+    loadCatalog()
+      .then(setCatalog)
+      .catch((e) => {
+        console.error('Error getting plans:', e);
+        setFailed(true);
       });
-      localPlans.sort((a, b) => (a.id > b.id ? 1 : b.id > a.id ? -1 : 0));
-      console.log('Loaded plans:', localPlans);
-      setPlans(localPlans);
-    } catch (e) {
-      console.error('Error getting plans:', e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, []);
 
   useEffect(() => {
-    getPlans();
-  }, []);
+    if (!catalog || viewTracked.current) return;
+    viewTracked.current = true;
+    trackEvent('paywall_viewed', { source: 'plans_public' });
+  }, [catalog]);
 
-  const handleSelectPlan = () => {
-    router.push('/signup');
+  const handleChoose = (option: OfferOption) => {
+    trackEvent('paywall_option_selected', { source: 'plans_public', option, method: 'card' });
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <p>Carregando planos...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="flex justify-center min-h-screen py-16">
-      <main className="container flex flex-col px-4">
-        {/* Header Section */}
-        <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-16">
-          <h1 className="text-4xl md:text-5xl font-bold mb-4 bg-secondary bg-clip-text text-transparent">
-            Escolha Seu Plano Ideal
-          </h1>
-          <p className="text-lg text-gray-600 mb-2">
-            Crie receitas personalizadas com IA e transforme seus ingredientes em refeições incríveis
-          </p>
-          <p className="text-sm text-gray-500">Cancele quando quiser • Sem taxas ocultas</p>
-        </div>
+    <div className="min-h-screen">
+      <main className={`${WRAP} flex flex-col gap-10 py-10 md:gap-12 md:py-16`}>
+        <header className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between md:gap-8">
+          <div className="max-w-2xl">
+            <h1 className="text-3xl font-bold leading-tight tracking-tight text-gray-900 md:text-[2.75rem]">{OFFER_COPY.title}</h1>
+            <p className="mt-3 text-lg text-gray-600">{OFFER_COPY.subtitle}</p>
+          </div>
+          {catalog?.premium && <IntervalSwitch premium={catalog.premium} value={interval} onChange={setBillingInterval} />}
+        </header>
 
-        {/* Plans Grid */}
-        <section className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto w-full">
-          {plans.map((plan) => (
-            <PlanCard key={plan.id} plan={plan} onSelectPlan={handleSelectPlan} />
-          ))}
-        </section>
+        {catalog ? (
+          <OfferCards catalog={catalog} interval={interval} onChoose={handleChoose} />
+        ) : failed ? (
+          <p className="text-gray-600">Não conseguimos carregar os planos. Atualize a página.</p>
+        ) : (
+          <div className="flex justify-center py-16" aria-label="Carregando planos">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-secondary" />
+          </div>
+        )}
 
-        {/* FAQ or Additional Info */}
-        <div className="mt-16 text-center max-w-2xl mx-auto">
-          <p className="text-gray-600 mb-4">
-            ✨ Todos os planos incluem acesso completo à plataforma e atualizações gratuitas
-          </p>
-          <p className="text-sm text-gray-500">
-            Tem dúvidas?{' '}
-            <a
-              href="https://wa.me/5511976783992"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-secondary underline hover:text-secondary/80 transition-colors"
-            >
-              Entre em contato conosco
-            </a>
-          </p>
-        </div>
+        <OfferTrust />
+        <OfferFaq />
       </main>
     </div>
   );

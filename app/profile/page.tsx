@@ -32,7 +32,13 @@ const Profile = () => {
     return null;
   }
 
-  const remainingDays = user?.plan.expiresAt ? getRemainingDays(user?.plan.expiresAt as Timestamp) : null
+  // A yearly plan gets its recipes every 30 days from the last refill (plan.updatedAt), not at expiresAt.
+  const refillsAt =
+    user?.plan.interval === "year" && user?.plan.updatedAt
+      ? Timestamp.fromMillis((user.plan.updatedAt as Timestamp).toMillis() + 30 * 24 * 60 * 60 * 1000)
+      : (user?.plan.expiresAt as Timestamp | undefined);
+  const remainingDays = refillsAt ? getRemainingDays(refillsAt) : null
+  const packRecipes = Math.max(0, Number(user?.plan.packRecipes ?? 0))
 
   return (
     <main className="container flex flex-col items-start mt-8 mx-auto">
@@ -75,10 +81,15 @@ const Profile = () => {
               Mudar Plano
             </Link>
           </div>
-          {user.plan.planId == 2 && (
+          {user.plan.planId == 2 && remainingDays !== null && (
             <p>
               {user.plan.recipeCount} receitas restantes (Renova em{" "}
               {remainingDays.toString()} dias)
+            </p>
+          )}
+          {packRecipes > 0 && (
+            <p>
+              {packRecipes} {packRecipes === 1 ? "receita" : "receitas"} do pacote, sem prazo para usar
             </p>
           )}
         </div>
