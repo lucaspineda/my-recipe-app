@@ -223,6 +223,35 @@ GROUP BY variant
 ORDER BY variant
 ```
 
+### SEO page "sobras da ceia"
+`/sobras-da-ceia` (`app/sobras-da-ceia/`) is the first page built to rank on Google. It logs:
+- `page_visit` with `pageName = 'sobras-da-ceia'`, once Firebase Auth has loaded;
+- `seo_recipe_cta_click` when a visitor taps one of its recipe buttons, with `metadata.pageName`, `metadata.section`
+  (`topo`, `peru`, `chester`, `pernil`, `arroz`, `farofa` or `final`) and `metadata.signedIn`. Logged-out clicks go on
+  to `/signup?redirectTo=/recipe`, so they also show up as signup-page visits with `redirectTo = '/recipe'`, like
+  "Gerar Receita" on the landing page.
+
+Visitors get the landing A/B cookies here even if they never open `/`: Next.js prefetches `/` for the header logo
+link, and `middleware.ts` assigns the variant on that request. The first `page_visit` can come before the cookies are
+set, but later events (clicks, signup) carry `landingVariant` and `landingVisitorId`, so a signup can be linked to the
+click by `landingVisitorId`. The landing A/B query above only counts visitors with a landing `page_visit`, so these
+visitors stay out of it unless they open `/` too; "Signups per arm" does count their signups. Count Google searches in
+Search Console.
+
+```sql
+SELECT
+  DATE(TIMESTAMP_SECONDS(CAST(JSON_VALUE(data, '$.createdAt._seconds') AS INT64)), 'America/Sao_Paulo') AS day,
+  COUNTIF(JSON_VALUE(data, '$.eventName') = 'page_visit') AS visits,
+  COUNTIF(JSON_VALUE(data, '$.eventName') = 'seo_recipe_cta_click') AS clicks,
+  COUNTIF(JSON_VALUE(data, '$.eventName') = 'seo_recipe_cta_click'
+    AND JSON_VALUE(data, '$.metadata.signedIn') = 'false') AS logged_out_clicks
+FROM `recipe-app-1bbdc.firestore_export.events_raw_latest`
+WHERE JSON_VALUE(data, '$.host') = 'chefinhoia.com.br'
+  AND JSON_VALUE(data, '$.metadata.pageName') = 'sobras-da-ceia'
+GROUP BY day
+ORDER BY day
+```
+
 ## Notes
 - Prefer the views above (`events_view`, `users_view`, `recipes_view`, `survey_responses_view`, …) over the raw tables,
   except when you need a field they don't expose.
