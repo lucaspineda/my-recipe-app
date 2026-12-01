@@ -11,7 +11,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode; }) => {
   const { getUser } = useUserAuth();
   const { setUser } = useUserStore();
   
-  const alwaysPublicPaths = ['/', '/terms', '/privacy', '/plans-public'];
+  // '/sobras-da-ceia' is a page made to rank on Google, so logged-out visitors must be able to read it
+  const alwaysPublicPaths = ['/', '/terms', '/privacy', '/plans-public', '/sobras-da-ceia'];
   const alwaysPublicPrefixes = ['/recipe/'];
   const authPublicPaths = ['/login', '/signup', '/password-reset'];
   

@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/', changeFrequency: 'weekly', priority: 1.0 },
     { path: '/recipe', changeFrequency: 'weekly', priority: 0.9 },
     { path: '/plans', changeFrequency: 'monthly', priority: 0.8 },
+    { path: '/sobras-da-ceia', changeFrequency: 'monthly', priority: 0.8 },
     { path: '/signup', changeFrequency: 'monthly', priority: 0.6 },
     { path: '/login', changeFrequency: 'monthly', priority: 0.5 },
     { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },
