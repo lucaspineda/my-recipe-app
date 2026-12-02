@@ -27,6 +27,7 @@ import { AppInstallGuideModal, AppInstallNudgeModal, useAppInstallPrompt } from 
 import RecipeOptionsModal from '../../components/RecipeOptions/RecipeOptionsModal';
 import RecipeRefiningLoader from '../../components/RecipeOptions/RecipeRefiningLoader';
 import RecipeLimitModal from '../../components/SurveyReward/RecipeLimitModal';
+import UpgradeSheet, { UpgradeSheetSource } from '../../components/UpgradeSheet/UpgradeSheet';
 import { getRecipeIngredientDisplayText } from './shopping-list/utils';
 import { useRecipeShoppingListFlow } from './shopping-list/useRecipeShoppingListFlow';
 import RecipeShoppingListModal from './shopping-list/RecipeShoppingListModal';
@@ -96,6 +97,12 @@ const RecipePage = () => {
   const [feedbackResetKey, setFeedbackResetKey] = useState(0);
   const [showInstallNudgeModal, setShowInstallNudgeModal] = useState(false);
   const [showRecipeLimitModal, setShowRecipeLimitModal] = useState(false);
+  // The Premium gates (photo, refine, options) open the upgrade sheet in place.
+  const [upgradeSheet, setUpgradeSheet] = useState<{ open: boolean; source: UpgradeSheetSource }>({
+    open: false,
+    source: 'photo_lock',
+  });
+  const openUpgradeSheet = (source: UpgradeSheetSource) => setUpgradeSheet({ open: true, source });
   const feedbackResetDebounceRef = useRef<NodeJS.Timeout | null>(null);
 
   const debouncedResetFeedbackTimer = () => {
@@ -657,7 +664,10 @@ const RecipePage = () => {
                           Visualize suas receitas com imagens geradas por IA
                         </p>
                         <Button
-                          onClick={() => router.push('/plans')}
+                          onClick={() => {
+                            trackEvent('image_lock_cta_click', { recipeId: params.id });
+                            openUpgradeSheet('photo_lock');
+                          }}
                           className="w-full bg-gradient-to-r from-[#F57C00] to-[#FF9800] hover:from-[#E64A19] hover:to-[#F57C00] text-white font-semibold py-2 sm:py-3 text-xs sm:text-base rounded-lg shadow-md transition-all hover:shadow-lg hover:scale-105"
                         >
                           <Sparkles className="w-3 h-3 sm:w-4 sm:h-4 mr-1 sm:mr-2" />
@@ -929,7 +939,7 @@ const RecipePage = () => {
                               className="w-full sm:w-auto sm:self-end bg-gradient-to-r from-[#F57C00] to-[#FF9800] hover:from-[#E64A19] hover:to-[#F57C00] text-white font-semibold flex items-center justify-center gap-2 transition-all hover:shadow-lg hover:scale-105"
                               onClick={() => {
                                 trackEvent('premium_gate_refine_upgrade_click');
-                                router.push('/plans');
+                                openUpgradeSheet('refine_gate');
                               }}
                             >
                               <Lock className="w-4 h-4" />
@@ -1131,7 +1141,18 @@ const RecipePage = () => {
           onChangeIngredients={handleChangeIngredients}
           onRefine={generateMoreRecipeOptions}
           refining={recipeOptionsLoading}
+          isPro={isPro}
+          onUpgrade={() => openUpgradeSheet('options_gate')}
         />
+
+        {canManageRecipe && !isPro && (
+          <UpgradeSheet
+            open={upgradeSheet.open}
+            source={upgradeSheet.source}
+            recipeId={params.id as string}
+            onClose={() => setUpgradeSheet((sheet) => ({ ...sheet, open: false }))}
+          />
+        )}
 
         <RecipeLimitModal
           isOpen={showRecipeLimitModal}
