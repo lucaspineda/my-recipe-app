@@ -2,22 +2,26 @@ import type { MetadataRoute } from 'next'
 
 const BASE_URL = 'https://chefinhoia.com.br'
 
+// Only pages meant to be found on Google. The app screens (/recipe, /plans, /signup, /login) and shared recipes
+// are noindex, so they stay out.
+//
+// lastModified is the day the page's content last changed, not the build time: Google only uses lastmod when it
+// is accurate. When you change a page's content, update its date here; when you add an SEO page, add it here.
+const routes: {
+  path: string
+  lastModified: string
+  changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency']
+  priority: number
+}[] = [
+  { path: '/', lastModified: '2026-11-24', changeFrequency: 'weekly', priority: 1.0 },
+  { path: '/sobras-da-ceia', lastModified: '2026-12-01', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/plans-public', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.6 },
+  { path: '/terms', lastModified: '2026-06-14', changeFrequency: 'yearly', priority: 0.3 },
+  { path: '/privacy', lastModified: '2026-06-14', changeFrequency: 'yearly', priority: 0.3 },
+]
+
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date().toISOString()
-
-  // Public, indexable static routes
-  const routes: { path: string; changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency']; priority: number }[] = [
-    { path: '/', changeFrequency: 'weekly', priority: 1.0 },
-    { path: '/recipe', changeFrequency: 'weekly', priority: 0.9 },
-    { path: '/plans', changeFrequency: 'monthly', priority: 0.8 },
-    { path: '/sobras-da-ceia', changeFrequency: 'monthly', priority: 0.8 },
-    { path: '/signup', changeFrequency: 'monthly', priority: 0.6 },
-    { path: '/login', changeFrequency: 'monthly', priority: 0.5 },
-    { path: '/terms', changeFrequency: 'yearly', priority: 0.3 },
-    { path: '/privacy', changeFrequency: 'yearly', priority: 0.3 },
-  ]
-
-  return routes.map(({ path, changeFrequency, priority }) => ({
+  return routes.map(({ path, lastModified, changeFrequency, priority }) => ({
     url: `${BASE_URL}${path}`,
     lastModified,
     changeFrequency,
