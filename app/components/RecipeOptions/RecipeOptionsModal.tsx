@@ -169,6 +169,28 @@ export default function RecipeOptionsModal({
                 </div>
               </div>
             )}
+            {/* Refining is Premium, like on the recipe page; the button opens the upgrade sheet over this modal */}
+            {!isPro && onUpgrade && (
+              <div className="mt-4 pt-4 mb-2 border-t border-gray-100">
+                <div className="flex flex-col gap-2">
+                  <textarea
+                    rows={2}
+                    disabled
+                    aria-label="Refinar receitas (Premium)"
+                    placeholder="Ex: mais simples, adicione molho, remova ingredientes..."
+                    className="w-full px-3 py-2.5 rounded-lg border-2 border-gray-200 text-sm bg-gray-50 placeholder:text-gray-400 resize-none overflow-hidden opacity-60"
+                  />
+                  <button
+                    type="button"
+                    onClick={onUpgrade}
+                    className="flex items-center justify-center gap-1.5 w-full sm:w-auto sm:self-end px-4 py-2.5 rounded-lg bg-gradient-to-r from-[#F57C00] to-[#FF9800] hover:from-[#E64A19] hover:to-[#F57C00] text-white font-semibold text-sm transition-colors cursor-pointer"
+                  >
+                    <Lock className="w-4 h-4" />
+                    Fazer upgrade para refinar
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex flex-col sm:flex-row gap-2">
               {/* <button
                 onClick={() => {
@@ -180,18 +202,16 @@ export default function RecipeOptionsModal({
                 <RefreshCw className="w-4 h-4" />
                 Não gostei, me mostre outras opções
               </button> */}
-              {isPro && (
-                <button
-                  onClick={() => {
-                    trackEvent('change_ingredients');
-                    onChangeIngredients();
-                  }}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg border-2 border-gray-200 text-gray-700 font-medium text-sm hover:border-gray-300 hover:bg-gray-50 transition-colors cursor-pointer"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  Quero trocar meus ingredientes
-                </button>
-              )}
+              <button
+                onClick={() => {
+                  trackEvent('change_ingredients');
+                  onChangeIngredients();
+                }}
+                className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg border-2 border-gray-200 text-gray-700 font-medium text-sm hover:border-gray-300 hover:bg-gray-50 transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Quero trocar meus ingredientes
+              </button>
             </div>
           </div>
         )}

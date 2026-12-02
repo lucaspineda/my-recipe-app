@@ -60,7 +60,7 @@ export function IntervalSwitch({
   );
 }
 
-function Bullets({ items }: { items: string[] }) {
+export function Bullets({ items }: { items: string[] }) {
   return (
     <ul className="space-y-3 border-t border-gray-100 pt-5">
       {items.map((item) => (
@@ -77,7 +77,7 @@ function Bullets({ items }: { items: string[] }) {
 // prices, buttons and lists line up across the three cards.
 const CARD_ROWS = 'flex flex-col gap-5 p-6 md:p-7 md:grid md:[grid-row:span_5] md:[grid-template-rows:subgrid] md:gap-y-5';
 
-function CardHead({ name, tagline, badge }: { name: string; tagline: string; badge?: string }) {
+export function CardHead({ name, tagline, badge }: { name: string; tagline: string; badge?: string }) {
   return (
     <div>
       <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-gray-900">
@@ -93,7 +93,7 @@ function CardHead({ name, tagline, badge }: { name: string; tagline: string; bad
   );
 }
 
-function Price({ amount, unit, line, accent }: { amount: string; unit?: string; line: string; accent?: boolean }) {
+export function Price({ amount, unit, line, accent }: { amount: string; unit?: string; line: string; accent?: boolean }) {
   return (
     <div>
       <p className="flex items-baseline gap-1.5">
