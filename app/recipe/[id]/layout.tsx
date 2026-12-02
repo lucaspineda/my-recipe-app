@@ -10,6 +10,10 @@ function buildDescription(recipe: { title: string; introduction?: string }): str
   return text.length > 160 ? `${text.slice(0, 157)}…` : text;
 }
 
+// Shared recipes stay public for WhatsApp links but out of Google: thousands of one-off AI recipes could count
+// against the whole site's quality. Hand-checked recipes go inside the SEO pages (like /sobras-da-ceia) instead.
+const robots: Metadata['robots'] = { index: false, follow: true };
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const canonical = `/recipe/${params.id}`;
   const recipe = await getRecipe(params.id);
@@ -18,6 +22,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     return {
       title: 'Receita | Chefinho IA',
       alternates: { canonical },
+      robots,
     };
   }
 
@@ -27,6 +32,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title: `${recipe.title} | Chefinho IA`,
     description,
     alternates: { canonical },
+    robots,
     openGraph: {
       title: recipe.title,
       description,
