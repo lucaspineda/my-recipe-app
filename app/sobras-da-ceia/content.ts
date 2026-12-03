@@ -29,6 +29,8 @@ export type LeftoverSection = {
   intro: string;
   dishes: Dish[];
   tip?: string;
+  // A page with more ideas for this leftover (it links back here, so the two don't compete for the same search)
+  more?: { href: string; label: string };
   photo: { src: string; alt: string };
   // What the recipe form opens with. Visitors can remove or add ingredients there.
   ingredients: string[];
@@ -160,6 +162,7 @@ export const SECTIONS: LeftoverSection[] = [
         how: 'Volte o arroz à panela com um pouco de leite ou caldo, requeijão e queijo ralado. Mexa em fogo baixo até ficar cremoso.',
       },
     ],
+    more: { href: '/o-que-fazer-com/arroz-que-sobrou', label: 'Mais receitas com arroz que sobrou' },
     photo: {
       src: '/images/sobras-da-ceia/bolinho-de-arroz.jpg',
       alt: 'Bolinhos de arroz dourados com milho, ervilha e rodelas de calabresa',

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Image from 'next/image';
-import { Lightbulb, Snowflake } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Lightbulb, Snowflake } from 'lucide-react';
 import RecipeButton from './RecipeButton';
 import TrackVisit from './TrackVisit';
 import {
@@ -182,6 +183,15 @@ export default function SobrasDaCeiaPage() {
                   </li>
                 ))}
               </ol>
+              {section.more && (
+                <Link
+                  href={section.more.href}
+                  className="mt-5 inline-flex items-center gap-1.5 font-medium text-secondary no-underline hover:underline"
+                >
+                  {section.more.label}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              )}
             </div>
           </div>
 
@@ -236,7 +246,15 @@ export default function SobrasDaCeiaPage() {
         </p>
       </section>
 
-      <section aria-labelledby="final-titulo" className="mt-14 rounded-3xl bg-secondary px-5 py-8 text-white sm:px-8 md:mt-16">
+      <p className="mt-12 text-[17px] leading-relaxed text-zinc-700">
+        Procurando ideias para o resto da semana? Veja{' '}
+        <Link href="/o-que-fazer-com" className="font-medium text-secondary">
+          o que fazer com arroz, frango, carne moída e banana madura
+        </Link>
+        .
+      </p>
+
+      <section aria-labelledby="final-titulo" className="mt-10 rounded-3xl bg-secondary px-5 py-8 text-white sm:px-8 md:mt-12">
         <h2 id="final-titulo" className="text-[1.75rem] font-semibold leading-tight tracking-[-0.015em]">
           Sobrou outra coisa?
         </h2>

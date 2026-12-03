@@ -14,7 +14,13 @@ const routes: {
   priority: number
 }[] = [
   { path: '/', lastModified: '2026-11-24', changeFrequency: 'weekly', priority: 1.0 },
-  { path: '/sobras-da-ceia', lastModified: '2026-12-01', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/sobras-da-ceia', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/o-que-fazer-com', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.7 },
+  { path: '/o-que-fazer-com/arroz-que-sobrou', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/o-que-fazer-com/frango-desfiado', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/o-que-fazer-com/frango-e-batata', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/o-que-fazer-com/carne-moida', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
+  { path: '/o-que-fazer-com/banana-madura', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
   { path: '/plans-public', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.6 },
   { path: '/terms', lastModified: '2026-06-14', changeFrequency: 'yearly', priority: 0.3 },
   { path: '/privacy', lastModified: '2026-06-14', changeFrequency: 'yearly', priority: 0.3 },
