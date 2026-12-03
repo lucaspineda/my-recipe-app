@@ -252,6 +252,60 @@ GROUP BY day
 ORDER BY day
 ```
 
+### SEO pages "O que fazer com …"
+`/o-que-fazer-com` (the hub) and its topic pages (`app/o-que-fazer-com/`, batch 1 since 2026-12: `arroz-que-sobrou`,
+`frango-desfiado`, `frango-e-batata`, `carne-moida`, `banana-madura`) log the same events as `/sobras-da-ceia`:
+- `page_visit` with `pageName = 'o-que-fazer-com'` on the hub and `'o-que-fazer-com/<slug>'` on a topic page;
+- `seo_recipe_cta_click` with `metadata.pageName` (same values), `metadata.section` (`topo`, a recipe id such as
+  `bolinho-de-arroz`, the extra section's id such as `feijao-que-sobrou`, or `final`) and `metadata.signedIn`.
+
+Same caveats as `/sobras-da-ceia` about the landing A/B cookies. Per page, per day:
+
+```sql
+SELECT
+  JSON_VALUE(data, '$.metadata.pageName') AS page,
+  DATE(TIMESTAMP_SECONDS(CAST(JSON_VALUE(data, '$.createdAt._seconds') AS INT64)), 'America/Sao_Paulo') AS day,
+  COUNTIF(JSON_VALUE(data, '$.eventName') = 'page_visit') AS visits,
+  COUNTIF(JSON_VALUE(data, '$.eventName') = 'seo_recipe_cta_click') AS clicks
+FROM `recipe-app-1bbdc.firestore_export.events_raw_latest`
+WHERE JSON_VALUE(data, '$.host') = 'chefinhoia.com.br'
+  AND STARTS_WITH(JSON_VALUE(data, '$.metadata.pageName'), 'o-que-fazer-com')
+GROUP BY page, day
+ORDER BY day, page
+```
+
+Each topic page has one "Nos dados do Chefinho IA" line. They were counted on 2026-12-02 over recipes created before
+2026-12-02 (São Paulo time), owner and test accounts left out, by matching the AI's ingredient list (and the title,
+for frango e batata). The numbers are counts of AI-written recipes, not of what people typed. To refresh them:
+
+```sql
+WITH r AS (
+  SELECT LOWER(JSON_VALUE(data, '$.title')) AS t,
+    LOWER(TO_JSON_STRING(JSON_QUERY(data, '$.ingredients'))) AS ing
+  FROM `recipe-app-1bbdc.firestore_export.recipes_raw_latest`
+  WHERE NOT REGEXP_CONTAINS(IFNULL(JSON_VALUE(data, '$.userId'), ''), r'^(W7ULPO|9rH8DC|HD1jfe|pnbCg7|OQjUPA|zc4ogv|NLFB4j|lQweCi|ipMl9v)')
+    AND TIMESTAMP_SECONDS(CAST(JSON_VALUE(data, '$.createdAt._seconds') AS INT64)) < TIMESTAMP('2026-12-02', 'America/Sao_Paulo')
+), topics AS (
+  SELECT 'arroz-que-sobrou' topic, * FROM r WHERE REGEXP_CONTAINS(ing, r'arroz (branco )?(cozido|que sobrou|amanhecido|já cozido|pronto)|sobras? de arroz')
+  UNION ALL SELECT 'frango-desfiado', * FROM r WHERE REGEXP_CONTAINS(ing, r'frango (cozido e |cozido |assado e )?desfiado|peito de frango (cozido e )?desfiado')
+  UNION ALL SELECT 'frango-e-batata', * FROM r WHERE REGEXP_CONTAINS(t, r'frango') AND REGEXP_CONTAINS(t, r'batata') AND NOT REGEXP_CONTAINS(t, r'batata[ -]doce|batata palha')
+  UNION ALL SELECT 'carne-moida', * FROM r WHERE REGEXP_CONTAINS(ing, r'carne mo[ií]da')
+  UNION ALL SELECT 'banana-madura', * FROM r WHERE REGEXP_CONTAINS(ing, r'bananas? (bem |muito )?maduras?')
+)
+SELECT topic, COUNT(*) AS recipes,
+  COUNTIF(REGEXP_CONTAINS(ing, r'"[^"]*\bovos?\b')) AS with_egg,
+  COUNTIF(REGEXP_CONTAINS(ing, r'queijo|muçarela|mussarela|parmesão|requeijão|cheddar')) AS with_cheese,
+  COUNTIF(REGEXP_CONTAINS(ing, r'creme de leite')) AS with_cream,
+  COUNTIF(REGEXP_CONTAINS(ing, r'tomate')) AS with_tomato,
+  COUNTIF(REGEXP_CONTAINS(ing, r'arroz')) AS with_rice,
+  COUNTIF(REGEXP_CONTAINS(t, r'escondidinho')) AS escondidinho,
+  COUNTIF(REGEXP_CONTAINS(t, r'panqueca|crepe')) AS panqueca
+FROM topics GROUP BY topic ORDER BY recipes DESC
+```
+
+On 2026-12-02: arroz 169 recipes (86 with egg, 63 with cheese); frango desfiado 183 (95 cheese, 57 cream); frango e
+batata 173 (72 cream, 48 rice); carne moída 372 (208 tomato, 101 escondidinho); banana madura 156 (95 egg, 39 panqueca).
+
 ## Notes
 - Prefer the views above (`events_view`, `users_view`, `recipes_view`, `survey_responses_view`, …) over the raw tables,
   except when you need a field they don't expose.
