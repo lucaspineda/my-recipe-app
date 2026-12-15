@@ -1,6 +1,8 @@
 // A/B test of the logged-out landing page: "control" is the previous page, "redesign" the new one.
-// The variant lives in a cookie so it sticks across visits; trackEvent reads it to tag every event.
-// middleware.ts assigns it on the server for "/", so the first response already has the right page.
+// The test ended on 11 Dec 2026 and control won, so every visitor now gets control. The redesign's pages stay
+// in the repo for the next landing test.
+// The variant still lives in a cookie, so trackEvent keeps tagging events with it and conversion can be compared
+// with the test period. middleware.ts sets it on the server for "/", so the first response already has the page.
 
 export type LandingVariant = 'control' | 'redesign';
 
@@ -12,11 +14,18 @@ export const COOKIE_MAX_AGE = 60 * 60 * 24 * 90; // 90 days
 export const isVariant = (value: string | null | undefined): value is LandingVariant =>
   VARIANTS.includes(value as LandingVariant);
 
-/** 50/50, unless `?lp=control` or `?lp=redesign` forces one (for QA). Keeps an existing assignment. */
-export function pickLandingVariant(forced: string | null, current: string | null | undefined): LandingVariant {
-  if (isVariant(forced)) return forced;
-  if (isVariant(current)) return current;
-  return Math.random() < 0.5 ? 'control' : 'redesign';
+/** Control for everyone since the test ended, also for visitors who were in the redesign arm. */
+export function pickLandingVariant(): LandingVariant {
+  return 'control';
+}
+
+/**
+ * True on pages that render their own header and footer instead of the global ones. Only the redesign landing
+ * did; it stays true on "/" while the variant is unknown, so the global header doesn't flash in.
+ */
+export function isPublicLandingPage(pathname: string, signedIn: boolean, variant: LandingVariant | null): boolean {
+  if (signedIn) return false;
+  return pathname === '/' && variant !== 'control';
 }
 
 function readCookie(name: string): string | null {
@@ -44,13 +53,9 @@ export function getLandingVisitorId(): string | null {
   return readCookie(VISITOR_COOKIE);
 }
 
-/**
- * Returns the visitor's variant, assigning one 50/50 on the first visit.
- * `?lp=control` or `?lp=redesign` forces a variant (for QA).
- */
+/** Returns the visitor's variant (control) and saves it, overwriting an old "redesign" cookie. */
 export function assignLandingVariant(): LandingVariant {
-  const forced = new URLSearchParams(window.location.search).get('lp');
-  const variant = pickLandingVariant(forced, getLandingVariant());
+  const variant = pickLandingVariant();
 
   writeCookie(VARIANT_COOKIE, variant);
   writeCookie(VISITOR_COOKIE, getLandingVisitorId() ?? randomId());

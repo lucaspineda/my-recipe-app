@@ -9,8 +9,9 @@ import { useLandingExperimentStore } from '../store/landingExperiment';
 import { useInitialRender } from '../components/ClientWrapper/InitialRender';
 import { auth } from '../hooks/userAuth';
 
-// Shows each logged-out visitor one of the two landing pages and logs the visit (the test's denominator).
-// The server already assigned the variant (middleware.ts), so the page is in the first HTML response.
+// Shows the logged-out landing page and logs the visit (the denominator for the signup rate). The A/B test has
+// ended, so every visitor gets control (LegacyLanding); the redesign (Landing) stays for the next landing test.
+// The server already set the variant (middleware.ts), so the page is in the first HTML response.
 export default function LandingExperiment() {
   const { variant: storedVariant, setVariant } = useLandingExperimentStore();
   const { landingVariant } = useInitialRender();
