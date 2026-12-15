@@ -2,15 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { COOKIE_MAX_AGE, VARIANT_COOKIE, VISITOR_COOKIE, pickLandingVariant } from './app/lib/landingExperiment';
 import { SIGNED_IN_COOKIE } from './app/lib/signedInHint';
 
-// Assigns the landing A/B variant on the server, so the HTML for "/" already contains the visitor's landing page
-// instead of a blank screen that waits for JavaScript. Same cookies and 50/50 rule as assignLandingVariant().
+// Sets the landing variant cookie on the server, so the HTML for "/" already contains the landing page instead of
+// a blank screen that waits for JavaScript. Same cookies as assignLandingVariant(). The A/B test has ended and
+// everyone gets control; old "redesign" cookies are overwritten here, also on /signup and /login, so events from
+// those visitors are tagged control too.
 export function middleware(request: NextRequest) {
-  // Returning signed-in users get their dashboard, not the test
+  // Returning signed-in users get their dashboard, not the landing page
   if (request.cookies.has(SIGNED_IN_COOKIE)) return NextResponse.next();
 
   const currentVariant = request.cookies.get(VARIANT_COOKIE)?.value;
   const currentVisitorId = request.cookies.get(VISITOR_COOKIE)?.value;
-  const variant = pickLandingVariant(request.nextUrl.searchParams.get('lp'), currentVariant);
+  // Off "/", only fix an existing cookie, so a first visit to /signup or /login is tagged as before. (The header's
+  // link to "/" is prefetched, which runs this for "/" and sets the cookie a moment later, as during the test.)
+  if (request.nextUrl.pathname !== '/' && !currentVariant) return NextResponse.next();
+  const variant = pickLandingVariant();
   const visitorId = currentVisitorId || crypto.randomUUID();
   if (variant === currentVariant && visitorId === currentVisitorId) return NextResponse.next();
 
@@ -29,4 +34,4 @@ export function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: '/' };
+export const config = { matcher: ['/', '/signup', '/login'] };

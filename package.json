@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test app/lib/landingExperiment.test.mjs",
     "deploy": "gcloud run deploy my-recipe-app --source .",
     "deploy:only": "gcloud run deploy my-recipe-app --source .",
     "set-project": "gcloud config set run/region us-central1 && gcloud config set project recipe-app-1bbdc",
