@@ -1,33 +1,16 @@
-'use client';
-import { useEffect, useState } from 'react';
-import LandingExperiment from './pages/LandingExperiment';
-import HomeDashboard from './components/HomeDashboard/HomeDashboard';
-import { auth } from './hooks/userAuth';
-import { useUserStore } from './store/user';
-import { useInitialRender } from './components/ClientWrapper/InitialRender';
+import type { Metadata } from 'next';
+import HomeEntry from './components/HomeEntry/HomeEntry';
 
-export default function Init() {
-  const { user } = useUserStore();
-  const { signedInHint } = useInitialRender();
-  const [authResolved, setAuthResolved] = useState(false);
-  const isAuthenticated = Boolean(auth.currentUser);
+// The home page's own title and canonical (SEO audit, change 6). The title keeps "gerador de receitas" and "IA",
+// which bring most search clicks, and adds "com o que você tem em casa". Rollback rule: compare 28 days before and
+// after in Search Console; go back to "Chefinho IA - Criador de receitas com IA" if clicks on "ia de receitas" +
+// "gerador de receitas" fall more than 20%.
+// The canonical folds /?utm_…, /?gclid=… and /?lp=… into "/".
+export const metadata: Metadata = {
+  title: { absolute: 'Chefinho IA: gerador de receitas com o que você tem em casa' },
+  alternates: { canonical: '/' },
+};
 
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged(() => {
-      setAuthResolved(true);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
-  if (user) return <HomeDashboard />;
-
-  // Signed in, profile still loading; or this browser was signed in last time and Firebase Auth hasn't loaded yet
-  if (isAuthenticated || (signedInHint && !authResolved)) {
-    return <div className="min-h-screen bg-primary/30" />;
-  }
-
-  // Everyone else gets the landing page straight away, already in the server HTML, without waiting for Auth.
-  // If Auth then finds a user, the branches above take over.
-  return <LandingExperiment />;
+export default function Home() {
+  return <HomeEntry />;
 }
