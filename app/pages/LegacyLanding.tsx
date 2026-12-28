@@ -7,6 +7,7 @@ import TestimonialSection from "../components/TestimonialSection/TestimonialSect
 import StatsSection from "../components/StatsSection/StatsSection";
 import FeaturesSection from "../components/FeaturesSection/FeaturesSection";
 import HowItWorksSection from "../components/HowItWorksSection/HowItWorksSection";
+import RecipeTopicLinks from "../components/RecipeTopicLinks/RecipeTopicLinks";
 
 // Control arm of the landing A/B test: the landing page as it was before the redesign.
 export default function LegacyLanding() {
@@ -31,10 +32,11 @@ export default function LegacyLanding() {
           alt="Pessoas cozinhando receitas criadas com inteligência artificial"
           className="mt-20 z-10 w-auto"
         />
-        <h1 className="font-semibold mt-16 z-10">Chefinho IA</h1>
+        {/* H1 and first line in the words people search (SEO audit, change 7). The brand is in the header. 28px keeps it to 2 lines on phones. */}
+        <h1 className="font-semibold mt-16 z-10 px-6 leading-tight text-[28px] md:text-[32px]">Receitas com o que você tem em casa</h1>
         <article className="mt-4 w-80 z-10 md:w-[420px] md:text-lg">
           <p>
-            Crie receitas incríveis com os ingredientes que você já tem em casa, usando o poder da Inteligência Artificial!
+            O Chefinho IA é um gerador de receitas com inteligência artificial: diga os ingredientes que você tem e receba uma receita completa, com o passo a passo.
           </p>
         </article>
         <button
@@ -59,6 +61,8 @@ export default function LegacyLanding() {
           <MealForm ref={targetRef} />
         </Suspense>
       </div>
+
+      <RecipeTopicLinks />
     </div>
   );
 }

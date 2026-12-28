@@ -13,7 +13,7 @@ const routes: {
   changeFrequency: MetadataRoute.Sitemap[number]['changeFrequency']
   priority: number
 }[] = [
-  { path: '/', lastModified: '2026-11-24', changeFrequency: 'weekly', priority: 1.0 },
+  { path: '/', lastModified: '2026-12-28', changeFrequency: 'weekly', priority: 1.0 },
   { path: '/sobras-da-ceia', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
   { path: '/o-que-fazer-com', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.7 },
   { path: '/o-que-fazer-com/arroz-que-sobrou', lastModified: '2026-12-02', changeFrequency: 'monthly', priority: 0.8 },
