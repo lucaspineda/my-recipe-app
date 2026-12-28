@@ -10,11 +10,13 @@ interface FeedbackModalProps {
   delayMs?: number;
   sharedFeedback?: UseFeedbackReturn;
   resetKey?: number;
+  /** Something else has the screen; the delay starts once it's gone */
+  paused?: boolean;
 }
 
 const FEEDBACK_DISMISSED_KEY = 'feedback_modal_dismissed';
 
-export const FeedbackModal: React.FC<FeedbackModalProps> = ({ recipeId, delayMs = 30000, sharedFeedback, resetKey = 0 }) => {
+export const FeedbackModal: React.FC<FeedbackModalProps> = ({ recipeId, delayMs = 30000, sharedFeedback, resetKey = 0, paused = false }) => {
   const [isOpen, setIsOpen] = useState(false);
   const localFeedback = useFeedback(recipeId);
   const feedbackProps = sharedFeedback || localFeedback;
@@ -35,7 +37,8 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ recipeId, delayMs 
   }, [recipeId]);
 
   useEffect(() => {
-    // Don't show if: not logged in, already has feedback, already dismissed, or still loading
+    // Don't show if: not logged in, already has feedback, already dismissed, paused, or still loading
+    if (paused) return;
     if (feedbackProps.isLoading) return;
     if (!auth.currentUser?.uid) return;
     if (feedbackProps.feedback !== null) return;
@@ -49,7 +52,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ recipeId, delayMs 
     }, delayMs);
 
     return () => clearTimeout(timer);
-  }, [feedbackProps.isLoading, feedbackProps.feedback, delayMs, wasDismissed, resetKey]);
+  }, [feedbackProps.isLoading, feedbackProps.feedback, delayMs, wasDismissed, resetKey, paused]);
 
   // Close modal after feedback is given (thumbs up)
   useEffect(() => {
