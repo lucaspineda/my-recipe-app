@@ -19,8 +19,9 @@ import { Bullets, CardHead, Price } from '../Card/PlansCard';
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, CARD_FEATURED } from '../Card/offerStyles';
 
 // The Premium gates on the recipe page open this sheet in place instead of sending people to /plans
-// (docs/revenue-plan.md, change 6). It opens only on a tap; nothing opens it on its own.
-export type UpgradeSheetSource = 'photo_lock' | 'refine_gate' | 'options_gate';
+// (docs/revenue-plan.md, change 6). It also opens once by itself after a free user's first recipe
+// ('first_recipe', app/recipe/[id]/useFirstRecipeOffer.ts).
+export type UpgradeSheetSource = 'photo_lock' | 'refine_gate' | 'options_gate' | 'first_recipe';
 
 type SheetOption = 'premium_monthly' | 'premium_annual' | 'pack10';
 type DismissMethod = 'agora_nao' | 'backdrop' | 'escape';
@@ -45,7 +46,7 @@ const CHECKOUT_HREF: Record<SheetOption, string> = {
 
 interface UpgradeSheetProps {
   open: boolean;
-  /** Which gate opened it; sent with every event */
+  /** What opened it; sent with every event */
   source: UpgradeSheetSource;
   recipeId?: string;
   onClose: () => void;

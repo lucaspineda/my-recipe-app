@@ -29,6 +29,7 @@ import RecipeRefiningLoader from '../../components/RecipeOptions/RecipeRefiningL
 import RecipeLimitModal from '../../components/SurveyReward/RecipeLimitModal';
 import UpgradeSheet, { UpgradeSheetSource } from '../../components/UpgradeSheet/UpgradeSheet';
 import { getRecipeIngredientDisplayText } from './shopping-list/utils';
+import { useFirstRecipeOffer } from './useFirstRecipeOffer';
 import { useRecipeShoppingListFlow } from './shopping-list/useRecipeShoppingListFlow';
 import RecipeShoppingListModal from './shopping-list/RecipeShoppingListModal';
 import { useRecipeMealPlannerFlow } from './meal-planner/useRecipeMealPlannerFlow';
@@ -97,7 +98,8 @@ const RecipePage = () => {
   const [feedbackResetKey, setFeedbackResetKey] = useState(0);
   const [showInstallNudgeModal, setShowInstallNudgeModal] = useState(false);
   const [showRecipeLimitModal, setShowRecipeLimitModal] = useState(false);
-  // The Premium gates (photo, refine, options) open the upgrade sheet in place.
+  // The Premium gates (photo, refine, options) open the upgrade sheet in place, and it opens once by itself
+  // after a free user's first recipe (useFirstRecipeOffer).
   const [upgradeSheet, setUpgradeSheet] = useState<{ open: boolean; source: UpgradeSheetSource }>({
     open: false,
     source: 'photo_lock',
@@ -239,6 +241,24 @@ const RecipePage = () => {
     recipeId: params.id as string,
     recipeTitle: recipes?.title,
     user,
+  });
+  const firstRecipeOfferPending = useFirstRecipeOffer({
+    eligible: canManageRecipe && !hasPhotoAccess,
+    userId: user?.uid,
+    recipeId: params.id as string,
+    createdAt: recipes?.createdAt?.toMillis?.() ?? null,
+    busy:
+      refining ||
+      shareDialogOpen ||
+      showRecipeOptionsModal ||
+      showRecipeLimitModal ||
+      showInstallNudgeModal ||
+      showIOSGuide ||
+      shoppingListFlow.modalOpen ||
+      mealPlannerFlow.modalOpen ||
+      sharedFeedback.showReasonPicker,
+    sheetOpen: upgradeSheet.open,
+    onOpen: () => openUpgradeSheet('first_recipe'),
   });
 
   const inferMealOption = () => {
@@ -1178,8 +1198,15 @@ const RecipePage = () => {
         />
 
 
-        {/* Feedback modal - appears after 30s if user hasn't given feedback */}
-        {user && <FeedbackModal recipeId={params.id as string} sharedFeedback={sharedFeedback} resetKey={feedbackResetKey} />}
+        {/* Feedback modal - appears after 30s if user hasn't given feedback; the first-recipe offer goes first */}
+        {user && (
+          <FeedbackModal
+            recipeId={params.id as string}
+            sharedFeedback={sharedFeedback}
+            resetKey={feedbackResetKey}
+            paused={firstRecipeOfferPending || upgradeSheet.open}
+          />
+        )}
       </>
     </div>
   );
