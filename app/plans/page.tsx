@@ -87,7 +87,8 @@ export default function Plans() {
   const formattedDate = formatDate(user?.plan.expiresAt as Timestamp);
   const premiumEndsOn = formatDate((user?.billing?.cancelAt ?? user?.plan.expiresAt) as Timestamp);
 
-  if (!user) return null;
+  // Full height, so the footer isn't on screen first and then pushed away by the plans
+  if (!user) return <div className="min-h-screen" />;
 
   const showSwitch = Boolean(catalog?.premium && Number(user.plan?.planId) !== PREMIUM_PLAN_ID);
 

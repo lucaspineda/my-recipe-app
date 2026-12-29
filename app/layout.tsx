@@ -4,11 +4,12 @@ import { Rubik } from 'next/font/google';
 import ClientWrapper from './components/ClientWrapper';
 const rubik = Rubik({ subsets: ['latin'] });
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import Footer from './components/Footer/Footer';
 import { InitialRenderProvider } from './components/ClientWrapper/InitialRender';
 import { VARIANT_COOKIE, isVariant } from './lib/landingExperiment';
 import { SIGNED_IN_COOKIE } from './lib/signedInHint';
+import { getPlatform } from './lib/platform';
 
 export const viewport = {
   themeColor: '#0f6374',
@@ -64,7 +65,11 @@ export default function RootLayout({ children }) {
   const cookieStore = cookies();
   const signedInHint = cookieStore.has(SIGNED_IN_COOKIE);
   const variant = cookieStore.get(VARIANT_COOKIE)?.value;
-  const initialRender = { signedInHint, landingVariant: !signedInHint && isVariant(variant) ? variant : null };
+  const initialRender = {
+    signedInHint,
+    landingVariant: !signedInHint && isVariant(variant) ? variant : null,
+    isIOSDevice: getPlatform(headers().get('user-agent') ?? '') === 'ios',
+  };
 
   return (
     <html lang="pt-BR">

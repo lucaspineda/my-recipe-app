@@ -2,6 +2,7 @@ import Link from 'next/link';
 import * as React from 'react';
 import { CalendarRange, Utensils } from 'lucide-react';
 import { useUserStore } from '../../store/user';
+import { useSignedInPending } from '../../hooks/useSignedInPending';
 import { useRecipeStore } from '../../store/recipe';
 import { signOut, getAuth } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
@@ -12,6 +13,7 @@ export default function DesktopMenu() {
   const router = useRouter();
   const auth = getAuth();
   const { user } = useUserStore();
+  const signedInPending = useSignedInPending();
   const { setShowRecipe } = useRecipeStore();
 
   const handleSignout = () => {
@@ -88,7 +90,7 @@ export default function DesktopMenu() {
             </li>
           </ul>
         </nav>
-      ) : (
+      ) : signedInPending ? null : (
         <nav className="text-black">
           <ul className="flex items-center gap-4">
             <li>

@@ -18,19 +18,23 @@ export default function LegacyLanding() {
   return (
     <div className="bg-primary flex items-center flex-col">
       <main className="flex items-center flex-col text-center w-full mb-24">
+        {/* width and height are the files' real sizes, so the browser saves the space before they load and the text
+            below doesn't jump. No w-auto: it makes the saved space 0. priority: they are on the first screen. */}
         <Image
           src="/images/yellow-wave.svg"
-          width={400}
-          height={180}
+          width={339}
+          height={183}
+          priority
           alt="landing page decoration"
-          className="absolute left-0 top-[-20px] w-auto md:w-[1200px]"
+          className="absolute left-0 top-[-20px] md:w-[1200px]"
         />
         <Image
           src="/images/people-cooking.svg"
-          width={250}
-          height={200}
+          width={243}
+          height={201}
+          priority
           alt="Pessoas cozinhando receitas criadas com inteligência artificial"
-          className="mt-20 z-10 w-auto"
+          className="mt-20 z-10"
         />
         {/* H1 and first line in the words people search (SEO audit, change 7). The brand is in the header. 28px keeps it to 2 lines on phones. */}
         <h1 className="font-semibold mt-16 z-10 px-6 leading-tight text-[28px] md:text-[32px]">Receitas com o que você tem em casa</h1>

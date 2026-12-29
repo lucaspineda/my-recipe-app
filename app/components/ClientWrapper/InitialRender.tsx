@@ -10,9 +10,11 @@ interface InitialRender {
   landingVariant: LandingVariant | null;
   // This browser was signed in last time (see lib/signedInHint)
   signedInHint: boolean;
+  // iPhone or iPad, from the user agent
+  isIOSDevice: boolean;
 }
 
-const InitialRenderContext = createContext<InitialRender>({ landingVariant: null, signedInHint: false });
+const InitialRenderContext = createContext<InitialRender>({ landingVariant: null, signedInHint: false, isIOSDevice: false });
 
 export function InitialRenderProvider({ value, children }: { value: InitialRender; children: ReactNode }) {
   return <InitialRenderContext.Provider value={value}>{children}</InitialRenderContext.Provider>;
