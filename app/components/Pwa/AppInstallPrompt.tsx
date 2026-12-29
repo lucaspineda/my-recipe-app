@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
 import { getPlatform, isRunningAsPWA, Platform } from '../../lib/utils';
 import { trackEvent } from '../../lib/analytics';
+import { useInitialRender } from '../ClientWrapper/InitialRender';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -25,10 +26,12 @@ interface AppInstallNudgeModalProps {
 }
 
 export function useAppInstallPrompt() {
-  const [platform, setPlatform] = useState<Platform>('unknown');
+  // Known from the server on iPhones, so what depends on it is already in the first render
+  const { isIOSDevice } = useInitialRender();
+  const [platform, setPlatform] = useState<Platform>(isIOSDevice ? 'ios' : 'unknown');
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
-  const [isInstallable, setIsInstallable] = useState(false);
+  const [isInstallable, setIsInstallable] = useState(isIOSDevice);
 
   useEffect(() => {
     const detectedPlatform = getPlatform();

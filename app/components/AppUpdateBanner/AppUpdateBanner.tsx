@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Download } from 'lucide-react';
 import { trackEvent } from '../../lib/analytics';
 import { AppInstallGuideModal, useAppInstallPrompt } from '../Pwa/AppInstallPrompt';
@@ -8,6 +8,21 @@ import { AppInstallGuideModal, useAppInstallPrompt } from '../Pwa/AppInstallProm
 export default function AppUpdateBanner() {
   const [dismissed, setDismissed] = useState(false);
   const { isIOS, canOfferInstall, showIOSGuide, setShowIOSGuide, openInstallFlow } = useAppInstallPrompt();
+
+  // On iPhones the banner is in the page from the start. On Android the browser allows it only later, and adding it
+  // at the top would push the page down under the reader. So wait until they have scrolled past where it goes:
+  // Android browsers then keep the view still.
+  const [scrolledPast, setScrolledPast] = useState(false);
+  const waitForScroll = canOfferInstall && !isIOS && !scrolledPast;
+
+  useEffect(() => {
+    if (!waitForScroll) return;
+    const handleScrollEnd = () => {
+      if (window.scrollY > 200) setScrolledPast(true);
+    };
+    window.addEventListener('scrollend', handleScrollEnd);
+    return () => window.removeEventListener('scrollend', handleScrollEnd);
+  }, [waitForScroll]);
 
   const handleInstall = async () => {
     await openInstallFlow('banner');
@@ -18,11 +33,11 @@ export default function AppUpdateBanner() {
 
   if (dismissed) return null;
 
-  if (!canOfferInstall) return null;
+  if (!canOfferInstall || waitForScroll) return null;
 
   return (
     <>
-      <div className="lg:hidden w-full bg-secondary text-white px-4 py-3 flex flex-col gap-2 text-sm">
+      <div className="lg:hidden [@media(display-mode:standalone)]:hidden w-full bg-secondary text-white px-4 py-3 flex flex-col gap-2 text-sm">
         <div className="flex items-start justify-between gap-2">
           <p className="font-medium leading-snug">
             🎉 Novidade! Baixe Chefinho IA direto no seu celular.

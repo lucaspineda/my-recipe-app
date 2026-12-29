@@ -1,12 +1,14 @@
 import { Utensils } from 'lucide-react';
 import Link from 'next/link';
 import { useUserStore } from '../../store/user';
+import { useSignedInPending } from '../../hooks/useSignedInPending';
 import { useRouter } from 'next/navigation';
 import Button from '../Button/Button';
 
 export default function MobileMenu() {
   const router = useRouter();
   const { user } = useUserStore();
+  const signedInPending = useSignedInPending();
 
   return (
     <header className="flex justify-between items-center bg-[#f6e8d3] p-3 shadow-md text-base">
@@ -16,7 +18,7 @@ export default function MobileMenu() {
           Chefinho IA
         </Link>
       </p>
-      {!user && (
+      {!user && !signedInPending && (
         <nav className="text-black">
           <ul className="flex items-center gap-4">
             <li>

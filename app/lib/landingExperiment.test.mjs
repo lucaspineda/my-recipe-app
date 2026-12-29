@@ -28,8 +28,12 @@ test('an old redesign cookie no longer switches "/signup" or "/login" to the red
   assert.equal(isPublicLandingPage('/login', false, null), false);
 });
 
-test('"/" hides the global header while the variant is still unknown, so it does not flash in', () => {
-  assert.equal(isPublicLandingPage('/', false, null), true);
+test('"/" has the global header from the first render, also while the variant is unknown', () => {
+  assert.equal(isPublicLandingPage('/', false, null), false);
+});
+
+test('only the redesign landing on "/" has its own header', () => {
+  assert.equal(isPublicLandingPage('/', false, 'redesign'), true);
 });
 
 test('signed-in users always get the global header', () => {

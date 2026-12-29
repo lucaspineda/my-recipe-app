@@ -20,12 +20,13 @@ export function pickLandingVariant(): LandingVariant {
 }
 
 /**
- * True on pages that render their own header and footer instead of the global ones. Only the redesign landing
- * did; it stays true on "/" while the variant is unknown, so the global header doesn't flash in.
+ * True on pages that render their own header and footer instead of the global ones. Only the redesign landing did.
+ * While the variant is unknown (always the case for returning signed-in users) it is false: they get the global
+ * header, and leaving it out of the first render made the page jump when it came in.
  */
 export function isPublicLandingPage(pathname: string, signedIn: boolean, variant: LandingVariant | null): boolean {
   if (signedIn) return false;
-  return pathname === '/' && variant !== 'control';
+  return pathname === '/' && variant === 'redesign';
 }
 
 function readCookie(name: string): string | null {
